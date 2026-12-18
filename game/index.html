@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hollow Moon Duel — a three-lane card duel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif; color: #f3e9d2;
+    background:
+      radial-gradient(1100px 520px at 82% -10%, rgba(255,214,140,.28), transparent 60%),
+      radial-gradient(900px 600px at 8% 110%, rgba(38,120,130,.35), transparent 60%),
+      linear-gradient(180deg, #0a1226 0%, #0d1b33 42%, #12263a 72%, #0a1a26 100%);
+  }
+  #stars { position: fixed; inset: 0; pointer-events: none; opacity: .8; }
+  #moon { position: fixed; top: -70px; right: 90px; width: 210px; height: 210px; border-radius: 50%;
+    background: radial-gradient(circle at 38% 36%, #fff6da, #f2d492 55%, #d9a95c 100%);
+    box-shadow: 0 0 90px 34px rgba(255,214,140,.35), inset -26px -14px 0 rgba(160,110,40,.25); pointer-events: none; }
+  #app { position: relative; height: 100vh; display: grid; grid-template-rows: 92px 1fr 196px; padding: 8px 14px 6px; gap: 2px; }
+  /* ---------- top strip: opponent ---------- */
+  #topbar { display: grid; grid-template-columns: 300px 1fr 300px; align-items: start; }
+  .hero { display: flex; gap: 10px; align-items: center; background: linear-gradient(180deg, rgba(24,36,58,.92), rgba(13,22,40,.92));
+    border: 1px solid #c9a45c; border-radius: 14px; padding: 7px 12px 7px 8px; box-shadow: 0 6px 18px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,230,170,.15); }
+  .hero.enemy { justify-self: start; } .hero.player { justify-self: end; flex-direction: row-reverse; text-align: right; padding: 7px 8px 7px 12px; }
+  .portrait { width: 62px; height: 62px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 34px;
+    border: 2px solid #e8c87e; box-shadow: 0 0 0 3px rgba(0,0,0,.35), 0 0 16px rgba(255,205,110,.35); }
+  .portrait.foe { background: radial-gradient(circle at 35% 30%, #7a4a8f, #3b2050 70%); }
+  .portrait.you { background: radial-gradient(circle at 35% 30%, #2e8f86, #14453f 70%); }
+  .hero h2 { font-size: 17px; letter-spacing: .04em; color: #ffe9b8; white-space: nowrap; }
+  .hero .sub { font-size: 11.5px; color: #b9c6d8; font-style: italic; white-space: nowrap; }
+  .lifeline { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+  .hero.player .lifeline { flex-direction: row-reverse; }
+  .heart { font-size: 17px; color: #ff7d8a; text-shadow: 0 0 8px rgba(255,90,110,.8); }
+  .life-num { font-size: 21px; font-weight: bold; color: #fff; min-width: 30px; }
+  .lifebar { width: 118px; height: 9px; border-radius: 5px; background: rgba(255,255,255,.14); overflow: hidden; border: 1px solid rgba(255,255,255,.25); }
+  .lifebar i { display: block; height: 100%; background: linear-gradient(90deg, #ff5f73, #ffb35c); transition: width .5s; }
+  .deckinfo { font-size: 11.5px; color: #9fb4cc; margin-top: 2px; }
+  #foe-hand { display: flex; justify-content: center; align-items: flex-start; padding-top: 2px; }
+  .cardback { width: 62px; height: 88px; margin: 0 -9px; border-radius: 8px; border: 2px solid #c9a45c;
+    background: radial-gradient(circle at 50% 38%, #ffe9b8 0 12%, transparent 13%), repeating-linear-gradient(45deg, #27355e 0 7px, #1b2747 7px 14px);
+    box-shadow: 0 6px 12px rgba(0,0,0,.5); display: grid; place-items: center; font-size: 24px; color: #ffe9b8;
+    transform-origin: 50% 120%; transition: transform .35s; }
+  /* ---------- battlefield ---------- */
+  #field { position: relative; display: grid; grid-template-columns: 212px 1fr 212px; gap: 10px; min-height: 0; }
+  #table { position: relative; border-radius: 26px; border: 2px solid rgba(201,164,92,.75);
+    background:
+      radial-gradient(720px 300px at 50% 46%, rgba(255,224,160,.14), transparent 65%),
+      repeating-linear-gradient(90deg, rgba(255,255,255,.022) 0 3px, transparent 3px 90px),
+      linear-gradient(180deg, #17524a 0%, #11423c 48%, #0d332f 100%);
+    box-shadow: inset 0 0 60px rgba(0,0,0,.55), inset 0 0 0 6px rgba(0,0,0,.22), 0 14px 34px rgba(0,0,0,.5); padding: 10px 18px 8px; }
+  .lane-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .lane-head { text-align: center; font-size: 12.5px; letter-spacing: .22em; color: #ffe2a1; text-transform: uppercase; padding: 1px 0 5px; text-shadow: 0 2px 6px #000; }
+  .slot { height: 172px; border-radius: 16px; border: 2px dashed rgba(255,233,184,.32); background: rgba(0,0,0,.18);
+    display: grid; place-items: center; position: relative; transition: border-color .2s, background .2s, box-shadow .2s; }
+  .slot .ghost { font-size: 34px; opacity: .28; }
+  .slot.targetable { border-color: #ffd76a; background: rgba(255,205,90,.16); box-shadow: 0 0 22px rgba(255,205,90,.55); cursor: pointer; animation: pulse 1s infinite alternate; }
+  @keyframes pulse { from { box-shadow: 0 0 10px rgba(255,205,90,.35);} to { box-shadow: 0 0 26px rgba(255,205,90,.8);} }
+  #versus { display: flex; align-items: center; gap: 12px; margin: 6px 4px; }
+  #versus .line { flex: 1; height: 2px; background: linear-gradient(90deg, transparent, #c9a45c, transparent); }
+  #versus .badge { font-size: 13px; letter-spacing: .18em; color: #0d1b33; background: linear-gradient(180deg, #ffe9b8, #d9a95c);
+    border-radius: 999px; padding: 3px 16px; font-weight: bold; box-shadow: 0 3px 10px rgba(0,0,0,.45); white-space: nowrap; }
+  /* ---------- side panels ---------- */
+  .panel { background: linear-gradient(180deg, rgba(20,32,54,.94), rgba(11,19,36,.94)); border: 1px solid rgba(201,164,92,.7);
+    border-radius: 16px; padding: 11px 13px; box-shadow: 0 8px 20px rgba(0,0,0,.45); display: flex; flex-direction: column; min-height: 0; }
+  .panel h3 { font-size: 12px; letter-spacing: .24em; text-transform: uppercase; color: #e8c87e; margin-bottom: 7px; }
+  #log { flex: 1; overflow: hidden; font-size: 12.8px; line-height: 1.42; color: #d7e2ef; display: flex; flex-direction: column; justify-content: flex-end; }
+  #log div { padding: 2.5px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+  #log b { color: #ffe2a1; } #log .bad { color: #ff9aa5; } #log .good { color: #8fe3c0; }
+  .stat-row { display: flex; justify-content: space-between; font-size: 13.5px; padding: 3px 0; color: #cfe0f2; }
+  .stat-row b { color: #fff; }
+  #energy-orbs { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0 8px; }
+  .orb { width: 19px; height: 19px; border-radius: 50%; border: 1px solid #ffe2a1;
+    background: radial-gradient(circle at 35% 30%, #fff3cf, #ffb84d 60%, #c46a12); box-shadow: 0 0 10px rgba(255,180,70,.75); }
+  .orb.spent { background: rgba(255,255,255,.1); box-shadow: none; border-color: rgba(255,255,255,.3); }
+  button { font-family: inherit; cursor: pointer; border: 1px solid #e8c87e; color: #221607; font-weight: bold;
+    background: linear-gradient(180deg, #ffeec0, #e3b45e); border-radius: 12px; padding: 10px 14px; font-size: 15px;
+    box-shadow: 0 5px 14px rgba(0,0,0,.45), inset 0 1px 0 #fff8; transition: transform .12s, filter .12s; }
+  button:hover:not(:disabled) { filter: brightness(1.07); transform: translateY(-1px); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.ghost-btn { background: rgba(255,255,255,.08); color: #f3e9d2; border-color: rgba(232,200,126,.6); font-size: 13px; padding: 7px 10px; }
+  #end-turn { width: 100%; font-size: 17px; padding: 12px; margin-top: 6px; }
+  .btn-row { display: flex; gap: 7px; margin-top: 8px; } .btn-row button { flex: 1; }
+  #hint { font-size: 12px; color: #9fb4cc; line-height: 1.45; margin-top: 9px; }
+  kbd { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.35); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; font-family: inherit; font-size: 11px; }
+  /* ---------- cards ---------- */
+  .card { width: 128px; height: 182px; border-radius: 13px; position: relative; flex: none; color: #2a1c08;
+    border: 2px solid #8a6a2f; box-shadow: 0 10px 22px rgba(0,0,0,.55), inset 0 0 0 2px rgba(255,248,220,.65);
+    padding: 7px 8px 6px; display: flex; flex-direction: column; transition: transform .18s, box-shadow .18s; }
+  .card.ember { background: linear-gradient(165deg, #ffd9a0, #f0913c 55%, #b84e16); }
+  .card.tide  { background: linear-gradient(165deg, #bfeef2, #3f9db8 55%, #1d5f7a); }
+  .card.thorn { background: linear-gradient(165deg, #dcf0b4, #7fae4c 55%, #3f6b26); }
+  .card.moon  { background: linear-gradient(165deg, #e6dcff, #8d7bd8 55%, #4b3a8f); }
+  .card.spell { background: linear-gradient(165deg, #ffe9f4, #d873b0 55%, #8f3a74); }
+  .card .cost { position: absolute; top: -9px; left: -9px; width: 34px; height: 34px; border-radius: 50%; z-index: 3;
+    background: radial-gradient(circle at 35% 30%, #fff3cf, #ffb84d 60%, #b85e08); border: 2px solid #fff2cf;
+    display: grid; place-items: center; font-size: 19px; font-weight: bold; color: #4a2600; box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+  .card .cname { font-size: 14.5px; font-weight: bold; text-align: center; line-height: 1.08; min-height: 31px; display: grid; place-items: center; padding: 0 17px; color: #241503; text-shadow: 0 1px 0 rgba(255,255,255,.45); }
+  .card .art { height: 74px; border-radius: 9px; border: 1.5px solid rgba(60,35,0,.55); position: relative; overflow: hidden;
+    display: grid; place-items: center; box-shadow: inset 0 0 18px rgba(0,0,0,.35); }
+  .card .art .glyph { font-size: 52px; filter: drop-shadow(0 5px 6px rgba(0,0,0,.55)); z-index: 2; }
+  .card .art .suit { position: absolute; right: 5px; top: 2px; font-size: 17px; color: rgba(255,255,255,.92); text-shadow: 0 1px 4px #000; z-index: 2; }
+  .card .art::after { content: ''; position: absolute; inset: auto -10% -46% -10%; height: 72%; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(0,0,0,.42), transparent); }
+  .art.ember { background: radial-gradient(circle at 50% 88%, #ffdf8a, #f2701d 55%, #7a2408); }
+  .art.tide  { background: radial-gradient(circle at 50% 12%, #d8fbff, #2e86a8 58%, #0d3a52); }
+  .art.thorn { background: radial-gradient(circle at 50% 90%, #eaffb0, #5d9440 58%, #1e4020); }
+  .art.moon  { background: radial-gradient(circle at 72% 22%, #fff6da 0 13%, transparent 14%), linear-gradient(180deg, #241a52, #5a48a8); }
+  .art.spell { background: radial-gradient(circle at 50% 40%, #ffe3f6, #b04a92 60%, #4c1440); }
+  .card .ctype { text-align: center; font-size: 9px; letter-spacing: .05em; text-transform: uppercase; font-weight: bold; white-space: nowrap;
+    background: rgba(255,250,230,.75); border-radius: 999px; margin: 5px 2px 4px; padding: 1.5px 0; color: #4a3208; }
+  .card .ctext { font-size: 11.8px; line-height: 1.28; text-align: center; padding: 0 3px 13px; color: #2e1e05; flex: 1; }
+  .card .stats { position: absolute; bottom: -9px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 2px; z-index: 3; }
+  .badge-num { width: 34px; height: 34px; display: grid; place-items: center; font-size: 19px; font-weight: bold; color: #fff;
+    text-shadow: 0 2px 3px #000; border: 2px solid #fff2cf; box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+  .badge-num.atk { background: radial-gradient(circle at 35% 30%, #ffd76a, #c46a12 70%); clip-path: polygon(50% 0, 100% 28%, 82% 100%, 18% 100%, 0 28%); border: none; }
+  .badge-num.hp  { background: radial-gradient(circle at 35% 30%, #ff9aa5, #c92a3d 72%); border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%; }
+  .badge-num.hurt { color: #ffe08a; }
+  .card .kw { position: absolute; top: 103px; left: 50%; transform: translateX(-50%); z-index: 3; font-size: 10px; font-weight: bold; white-space: nowrap;
+    letter-spacing: .12em; background: rgba(20,12,0,.78); color: #ffe2a1; border: 1px solid #e8c87e; border-radius: 999px; padding: 1px 8px; }
+  .card.board { width: 120px; height: 162px; padding: 5px 6px; }
+  .card.board .cname { font-size: 13px; min-height: 27px; } .card.board .art { height: 58px; } .card.board .art .glyph { font-size: 42px; }
+  .card.board .ctext { font-size: 10.8px; padding-bottom: 12px; } .card.board .kw { top: 84px; }
+  .card.shielded { box-shadow: 0 0 0 3px #bfe9ff, 0 0 24px rgba(140,220,255,.85), 0 10px 22px rgba(0,0,0,.55); }
+  .card.lunge-up { animation: lungeUp .45s ease; } .card.lunge-down { animation: lungeDown .45s ease; }
+  @keyframes lungeUp { 35% { transform: translateY(-34px) scale(1.06); } }
+  @keyframes lungeDown { 35% { transform: translateY(34px) scale(1.06); } }
+  .card.hit { animation: hitShake .4s ease; }
+  @keyframes hitShake { 20% { transform: translateX(-6px) rotate(-2deg); filter: brightness(1.7) saturate(.4);} 55% { transform: translateX(6px) rotate(2deg);} }
+  .card.dying { animation: die .55s ease forwards; }
+  @keyframes die { to { transform: translateY(16px) rotate(7deg) scale(.8); opacity: 0; filter: grayscale(1); } }
+  .float-num { position: absolute; z-index: 40; font-size: 30px; font-weight: bold; pointer-events: none;
+    text-shadow: 0 3px 6px #000, 0 0 14px rgba(0,0,0,.6); animation: floatUp 1.05s ease forwards; }
+  @keyframes floatUp { to { transform: translateY(-58px) scale(1.15); opacity: 0; } }
+  /* ---------- player hand ---------- */
+  #bottombar { display: grid; grid-template-columns: 300px 1fr 300px; align-items: end; }
+  #hand { display: flex; justify-content: center; align-items: flex-end; height: 196px; padding-bottom: 15px; }
+  #hand .card { margin: 0 -13px; cursor: pointer; transform-origin: 50% 130%; }
+  #hand .card:hover { transform: translateY(-30px) rotate(0deg) scale(1.09) !important; z-index: 30; }
+  #hand .card.selected { transform: translateY(-42px) rotate(0deg) scale(1.12) !important; z-index: 31;
+    box-shadow: 0 0 0 3px #ffd76a, 0 0 34px rgba(255,205,90,.9), 0 16px 30px rgba(0,0,0,.6); }
+  #hand .card.unaffordable { filter: saturate(.35) brightness(.72); }
+  #hand .card .key { position: absolute; top: -9px; right: -7px; z-index: 4; width: 21px; height: 21px; border-radius: 6px;
+    background: rgba(10,16,30,.9); color: #ffe2a1; border: 1px solid #c9a45c; font-size: 12px; display: grid; place-items: center; font-weight: bold; }
+  #turn-banner { position: fixed; left: 50%; top: 44%; transform: translate(-50%,-50%) scale(.8); z-index: 60; pointer-events: none;
+    font-size: 52px; font-weight: bold; letter-spacing: .06em; color: #ffeec0; text-shadow: 0 4px 0 #7a4d08, 0 10px 34px #000; opacity: 0; }
+  #turn-banner.show { animation: banner 1.25s ease forwards; }
+  @keyframes banner { 18% { opacity: 1; transform: translate(-50%,-50%) scale(1);} 78% { opacity: 1;} 100% { opacity: 0; transform: translate(-50%,-58%) scale(1.02);} }
+  /* ---------- overlays ---------- */
+  .overlay { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center;
+    background: radial-gradient(900px 560px at 50% 38%, rgba(38,58,96,.55), rgba(4,8,18,.88) 75%); backdrop-filter: blur(2px); }
+  .overlay[hidden] { display: none; }
+  .sheet { text-align: center; max-width: 860px; padding: 30px 44px 34px; border-radius: 26px;
+    background: linear-gradient(180deg, rgba(24,38,64,.96), rgba(12,20,38,.97)); border: 2px solid #c9a45c;
+    box-shadow: 0 30px 80px rgba(0,0,0,.75), inset 0 0 0 1px rgba(255,230,170,.18); }
+  .sheet .kicker { letter-spacing: .42em; font-size: 13px; color: #e8c87e; text-transform: uppercase; }
+  .sheet h1 { font-size: 64px; line-height: 1.02; margin: 8px 0 4px; color: #ffeec0;
+    text-shadow: 0 3px 0 #7a4d08, 0 12px 36px rgba(0,0,0,.8); font-variant: small-caps; }
+  .sheet .tagline { font-size: 17.5px; font-style: italic; color: #cfe0f2; margin-bottom: 14px; }
+  .fan { display: flex; justify-content: center; height: 196px; margin: 4px 0 10px; }
+  .fan .card { margin: 0 -17px; transform-origin: 50% 140%; }
+  .diff-row { display: flex; gap: 9px; justify-content: center; margin: 10px 0 16px; }
+  .diff-row button.sel { outline: 3px solid #fff2cf; filter: brightness(1.12); }
+  .big-btn { font-size: 21px; padding: 14px 42px; border-radius: 16px; }
+  .sheet .rules { text-align: left; font-size: 15.5px; line-height: 1.55; color: #e6eef8; max-width: 640px; margin: 0 auto 16px; }
+  .sheet .rules li { margin: 5px 0 5px 22px; } .sheet .rules b { color: #ffe2a1; }
+  .sheet .final-score { font-size: 20px; color: #ffe2a1; margin: 8px 0 18px; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  body.shake #app { animation: shake .35s ease; }
+  @keyframes shake { 25% { transform: translateX(-5px);} 60% { transform: translateX(5px);} }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas><div id="moon"></div>
+<div id="app">
+  <div id="topbar">
+    <div class="hero enemy" id="foe-hero"></div>
+    <div id="foe-hand" aria-label="Opponent hand"></div>
+    <div></div>
+  </div>
+  <div id="field">
+    <div class="panel"><h3>☾ Chronicle</h3><div id="log"></div></div>
+    <div id="table">
+      <div class="lane-row" id="lane-heads"></div>
+      <div class="lane-row" id="foe-row"></div>
+      <div id="versus"><div class="line"></div><div class="badge" id="versus-badge">ROUND 1</div><div class="line"></div></div>
+      <div class="lane-row" id="you-row"></div>
+    </div>
+    <div class="panel">
+      <h3>✦ Your Turn</h3>
+      <div class="stat-row"><span>Energy</span><b id="energy-text">1 / 1</b></div>
+      <div id="energy-orbs"></div>
+      <div class="stat-row"><span>Score</span><b id="score">0</b></div>
+      <div class="stat-row"><span>Stage</span><b id="stage">1 of 3</b></div>
+      <div class="stat-row"><span>Deck</span><b id="deck-count">—</b></div>
+      <button id="end-turn">End Turn ⚔</button>
+      <div class="btn-row">
+        <button class="ghost-btn" id="help-btn">How to play</button>
+        <button class="ghost-btn" id="mute-btn">Sound: on</button>
+        <button class="ghost-btn" id="restart-btn">Restart</button>
+      </div>
+      <div id="hint">Click a card, then a glowing lane or target. Keys <kbd>1</kbd>–<kbd>7</kbd> pick a card, <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd> choose a lane, <kbd>Space</kbd> ends the turn.</div>
+    </div>
+  </div>
+  <div id="bottombar">
+    <div></div>
+    <div id="hand" aria-label="Your hand"></div>
+    <div class="hero player" id="you-hero"></div>
+  </div>
+</div>
+<div id="turn-banner"></div>
+<div class="overlay" id="overlay"></div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
